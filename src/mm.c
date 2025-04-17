@@ -87,24 +87,18 @@ int vmap_page_range(struct pcb_t *caller,           // process call
                     struct vm_rg_struct *ret_rg)    // return mapped region, the real mapped fp
 {                                                   // no guarantee all given pages are mapped
   //struct framephy_struct *fpit;
-  int pgit = 0;
   int pgn = PAGING_PGN(addr);
+  int pgit;
+  struct framephy_struct *fpit = frames;
 
-  /* TODO: update the rg_end and rg_start of ret_rg 
-  //ret_rg->rg_end =  ....
-  //ret_rg->rg_start = ...
-  //ret_rg->vmaid = ...
-  */
+  ret_rg->rg_start = addr;
+  ret_rg->rg_end = addr + pgnum * PAGING_PAGESZ;
 
-  /* TODO map range of frame to address space
-   *      [addr to addr + pgnum*PAGING_PAGESZ
-   *      in page table caller->mm->pgd[]
-   */
-
-  /* Tracking for later page replacement activities (if needed)
-   * Enqueue new usage page */
-  enlist_pgn_node(&caller->mm->fifo_pgn, pgn + pgit);
-
+  for (pgit = 0; pgit < pgnum && fpit != NULL; pgit++, fpit = fpit->fp_next) {
+    int curpgn = pgn + pgit;
+    pte_set_fpn(&caller->mm->pgd[curpgn], fpit->fpn);
+    enlist_pgn_node(&caller->mm->fifo_pgn, curpgn);
+  }
   return 0;
 }
 
@@ -118,26 +112,24 @@ int vmap_page_range(struct pcb_t *caller,           // process call
 int alloc_pages_range(struct pcb_t *caller, int req_pgnum, struct framephy_struct **frm_lst)
 {
   int pgit, fpn;
-  struct framephy_struct *newfp_str = NULL;
+  struct framephy_struct *head = NULL, *tail = NULL;
 
-  /* TODO: allocate the page 
-  //caller-> ...
-  //frm_lst-> ...
-  */
-
-  for (pgit = 0; pgit < req_pgnum; pgit++)
-  {
-  /* TODO: allocate the page 
-   */
-    if (MEMPHY_get_freefp(caller->mram, &fpn) == 0)
-    {
-      newfp_str->fpn = fpn;
+  for (pgit = 0; pgit < req_pgnum; pgit++) {
+    if (MEMPHY_get_freefp(caller->mram, &fpn) != 0) {
+      return -3000;  // out of memory
     }
-    else
-    { // TODO: ERROR CODE of obtaining somes but not enough frames
+    struct framephy_struct *newfp = malloc(sizeof(struct framephy_struct));
+    newfp->fpn = fpn;
+    newfp->fp_next = NULL;
+
+    if (*frm_lst == NULL) {
+      *frm_lst = newfp;
+      head = tail = newfp;
+    } else {
+      tail->fp_next = newfp;
+      tail = newfp;
     }
   }
-
   return 0;
 }
 
@@ -215,25 +207,28 @@ int __swap_cp_page(struct memphy_struct *mpsrc, int srcfpn,
 int init_mm(struct mm_struct *mm, struct pcb_t *caller)
 {
   struct vm_area_struct *vma0 = malloc(sizeof(struct vm_area_struct));
-
   mm->pgd = malloc(PAGING_MAX_PGN * sizeof(uint32_t));
+  for (int i = 0; i < PAGING_MAX_PGN; i++)
+    mm->pgd[i] = 0;
 
-  /* By default the owner comes with at least one vma */
   vma0->vm_id = 0;
   vma0->vm_start = 0;
-  vma0->vm_end = vma0->vm_start;
-  vma0->sbrk = vma0->vm_start;
+  vma0->vm_end = 0;
+  vma0->sbrk = 0;
+  vma0->vm_mm = mm;
+  vma0->vm_next = NULL;
+
   struct vm_rg_struct *first_rg = init_vm_rg(vma0->vm_start, vma0->vm_end);
   enlist_vm_rg_node(&vma0->vm_freerg_list, first_rg);
 
-  /* TODO update VMA0 next */
-  // vma0->next = ...
+  mm->mmap = vma0;
+  mm->fifo_pgn = NULL;
 
-  /* Point vma owner backward */
-  vma0->vm_mm = mm; 
-
-  /* TODO: update mmap */
-  //mm->mmap = ...
+  for (int i = 0; i < PAGING_MAX_SYMTBL_SZ; i++) {
+    mm->symrgtbl[i].rg_start = 0;
+    mm->symrgtbl[i].rg_end = 0;
+    mm->symrgtbl[i].rg_next = NULL;
+  }
 
   return 0;
 }
@@ -357,3 +352,4 @@ int print_pgtbl(struct pcb_t *caller, uint32_t start, uint32_t end)
 }
 
 // #endif
+
