@@ -48,7 +48,7 @@
     struct queue_t *mlq_ready_queue = caller->mlq_ready_queue;
     for (int queue_level = 0; queue_level < NUM_LEVELS; queue_level++) {
         struct queue_t *queue = &mlq_ready_queue[queue_level];
-        struct pcb_t *temp_list[100]; // Temporary array to store non-matching processes
+        struct pcb_t *temp_list[100]; // Temporary array to store non-matching processes//
         int temp_count = 0;
 
         int orig_size = queue->size;
