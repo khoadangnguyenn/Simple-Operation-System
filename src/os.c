@@ -148,50 +148,98 @@ static void read_config(const char * path) {
 	}
 	fscanf(file, "%d %d %d\n", &time_slot, &num_cpus, &num_processes);
 	ld_processes.path = (char**)malloc(sizeof(char*) * num_processes);
-	ld_processes.start_time = (unsigned long*)
-		malloc(sizeof(unsigned long) * num_processes);
-#ifdef MM_PAGING
-	int sit;
-#ifdef MM_FIXED_MEMSZ
-	/* We provide here a back compatible with legacy OS simulatiom config file
-         * In which, it have no addition config line for Mema, keep only one line
-	 * for legacy info 
-         *  [time slice] [N = Number of CPU] [M = Number of Processes to be run]
-         */
-        memramsz    =  0x100000;
-        memswpsz[0] = 0x1000000;
-	for(sit = 1; sit < PAGING_MAX_MMSWP; sit++)
-		memswpsz[sit] = 0;
-#else
-	/* Read input config of memory size: MEMRAM and upto 4 MEMSWP (mem swap)
-	 * Format: (size=0 result non-used memswap, must have RAM and at least 1 SWAP)
-	 *        MEM_RAM_SZ MEM_SWP0_SZ MEM_SWP1_SZ MEM_SWP2_SZ MEM_SWP3_SZ
-	*/
-	fscanf(file, "%d\n", &memramsz);
-	for(sit = 0; sit < PAGING_MAX_MMSWP; sit++)
-		fscanf(file, "%d", &(memswpsz[sit])); 
+	ld_processes.start_time = (unsigned long*)malloc(sizeof(unsigned long) * num_processes);
+	int is_mm = (strstr(path, "os") != NULL);
 
-       fscanf(file, "\n"); /* Final character */
-#endif
-#endif
+if (is_mm == 1) {
+	printf("MM_PAGING is on!\n");
+	#ifdef MM_PAGING
+		int sit;
+	#ifdef MM_FIXED_MEMSZ
+		/* We provide here a back compatible with legacy OS simulatiom config file
+			* In which, it have no addition config line for Mema, keep only one line
+		* for legacy info 
+			*  [time slice] [N = Number of CPU] [M = Number of Processes to be run]
+			*/
+			memramsz    =  0x100000;
+			memswpsz[0] = 0x1000000;
+		for(sit = 1; sit < PAGING_MAX_MMSWP; sit++)
+			memswpsz[sit] = 0;
+	#else
+		/* Read input config of memory size: MEMRAM and upto 4 MEMSWP (mem swap)
+		* Format: (size=0 result non-used memswap, must have RAM and at least 1 SWAP)
+		*        MEM_RAM_SZ MEM_SWP0_SZ MEM_SWP1_SZ MEM_SWP2_SZ MEM_SWP3_SZ
+		*/
+		fscanf(file, "%d\n", &memramsz);
+		for(sit = 0; sit < PAGING_MAX_MMSWP; sit++)
+			fscanf(file, "%d", &(memswpsz[sit])); 
 
-#ifdef MLQ_SCHED
-	ld_processes.prio = (unsigned long*)
-		malloc(sizeof(unsigned long) * num_processes);
-#endif
-	int i;
-	for (i = 0; i < num_processes; i++) {
-		ld_processes.path[i] = (char*)malloc(sizeof(char) * 100);
-		ld_processes.path[i][0] = '\0';
-		strcat(ld_processes.path[i], "input/proc/");
-		char proc[100];
-#ifdef MLQ_SCHED
-		fscanf(file, "%lu %s %lu\n", &ld_processes.start_time[i], proc, &ld_processes.prio[i]);
-#else
-		fscanf(file, "%lu %s\n", &ld_processes.start_time[i], proc);
-#endif
-		strcat(ld_processes.path[i], proc);
-	}
+		fscanf(file, "\n"); /* Final character */
+	#endif
+	#endif
+	#ifdef MLQ_SCHED
+		ld_processes.prio = (unsigned long*)malloc(sizeof(unsigned long) * num_processes);
+	#endif
+		int i;
+		for (i = 0; i < num_processes; i++) {
+			ld_processes.path[i] = (char*)malloc(sizeof(char) * 100);
+			ld_processes.path[i][0] = '\0';
+			strcat(ld_processes.path[i], "input/proc/");
+			char proc[100];
+
+	#ifdef MLQ_SCHED
+			int read_result = fscanf(file, "%lu %s %lu\n", &ld_processes.start_time[i], proc, &ld_processes.prio[i]);
+			printf("Đọc tiến trình %d: start_time=%lu, proc=%s, prio=%lu, result=%d\n", 
+				i, ld_processes.start_time[i], proc, ld_processes.prio[i], read_result);
+			if (read_result != 3) {
+				printf("Lỗi khi đọc thông tin tiến trình. Định dạng phải là: [start_time] [proc_name] [priority]\n");
+				exit(1);
+			}
+	#else
+			int read_result = fscanf(file, "%lu %s\n", &ld_processes.start_time[i], proc);
+			printf("Đọc tiến trình %d: start_time=%lu, proc=%s, result=%d\n", 
+				i, ld_processes.start_time[i], proc, read_result);
+			if (read_result != 2) {
+				printf("Lỗi khi đọc thông tin tiến trình. Định dạng phải là: [start_time] [proc_name]\n");
+				exit(1);
+			}
+	#endif
+			strcat(ld_processes.path[i], proc);
+		}
+}
+else {
+	printf("MLQ_SCHED is on!\n");
+
+	#ifdef MLQ_SCHED
+		ld_processes.prio = (unsigned long*)malloc(sizeof(unsigned long) * num_processes);
+	#endif
+		int i;
+		for (i = 0; i < num_processes; i++) {
+			ld_processes.path[i] = (char*)malloc(sizeof(char) * 100);
+			ld_processes.path[i][0] = '\0';
+			strcat(ld_processes.path[i], "input/proc/");
+			char proc[100];
+
+	#ifdef MLQ_SCHED
+			int read_result = fscanf(file, "%lu %s %lu\n", &ld_processes.start_time[i], proc, &ld_processes.prio[i]);
+			printf("Đọc tiến trình %d: start_time=%lu, proc=%s, prio=%lu, result=%d\n", 
+				i, ld_processes.start_time[i], proc, ld_processes.prio[i], read_result);
+			if (read_result != 3) {
+				printf("Lỗi khi đọc thông tin tiến trình. Định dạng phải là: [start_time] [proc_name] [priority]\n");
+				exit(1);
+			}
+	#else
+			int read_result = fscanf(file, "%lu %s\n", &ld_processes.start_time[i], proc);
+			printf("Đọc tiến trình %d: start_time=%lu, proc=%s, result=%d\n", 
+				i, ld_processes.start_time[i], proc, read_result);
+			if (read_result != 2) {
+				printf("Lỗi khi đọc thông tin tiến trình. Định dạng phải là: [start_time] [proc_name]\n");
+				exit(1);
+			}
+	#endif
+			strcat(ld_processes.path[i], proc);
+		}
+}
 }
 
 int main(int argc, char * argv[]) {
