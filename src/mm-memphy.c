@@ -160,9 +160,15 @@ int MEMPHY_get_freefp(struct memphy_struct *mp, int *retfpn)
 
 int MEMPHY_dump(struct memphy_struct *mp)
 {
-  /*TODO dump memphy contnt mp->storage
-   *     for tracing the memory content
-   */
+   if (mp == NULL || mp->storage == NULL)
+      return -1;
+
+   printf("MEMPHY DUMP (max size = %d bytes):\n", mp->maxsz);
+   for (int i = 0; i < mp->maxsz; i++) {
+      if (mp->storage[i] != 0) {
+         printf("\tAddr[%05d] = %02x\n", i, mp->storage[i]);
+      }
+   }
    return 0;
 }
 
@@ -199,3 +205,4 @@ int init_memphy(struct memphy_struct *mp, int max_size, int randomflg)
 }
 
 // #endif
+
