@@ -207,19 +207,35 @@ int __swap_cp_page(struct memphy_struct *mpsrc, int srcfpn,
 int init_mm(struct mm_struct *mm, struct pcb_t *caller)
 {
   struct vm_area_struct *vma0 = malloc(sizeof(struct vm_area_struct));
+  if (!vma0) {
+    printf("Failed to allocate memory for vm_area_struct\n");
+    return -1;
+  }
+  
   mm->pgd = malloc(PAGING_MAX_PGN * sizeof(uint32_t));
+  if (!mm->pgd) {
+    printf("Failed to allocate memory for page directory\n");
+    free(vma0);
+    return -1;
+  }
+  
   for (int i = 0; i < PAGING_MAX_PGN; i++)
     mm->pgd[i] = 0;
-
+    
+  // Initialize vma0
+  memset(vma0, 0, sizeof(struct vm_area_struct));
   vma0->vm_id = 0;
   vma0->vm_start = 0;
-  vma0->vm_end = 0;
+  vma0->vm_end = PAGING_PAGESZ;
   vma0->sbrk = 0;
   vma0->vm_mm = mm;
   vma0->vm_next = NULL;
+  vma0->vm_freerg_list = NULL;  // Explicitly initialize this field
 
   struct vm_rg_struct *first_rg = init_vm_rg(vma0->vm_start, vma0->vm_end);
-  enlist_vm_rg_node(&vma0->vm_freerg_list, first_rg);
+  if (first_rg) {
+    enlist_vm_rg_node(&vma0->vm_freerg_list, first_rg);
+  }
 
   mm->mmap = vma0;
   mm->fifo_pgn = NULL;
@@ -327,6 +343,11 @@ int print_list_pgn(struct pgn_t *ip)
 
 int print_pgtbl(struct pcb_t *caller, uint32_t start, uint32_t end)
 {
+  if (caller == NULL || caller->mm == NULL) { 
+    printf("NULL caller or mm in print_pgtbl\n"); 
+    return -1;
+  }
+
   int pgn_start, pgn_end;
   int pgit;
 
@@ -334,20 +355,34 @@ int print_pgtbl(struct pcb_t *caller, uint32_t start, uint32_t end)
   {
     pgn_start = 0;
     struct vm_area_struct *cur_vma = get_vma_by_num(caller->mm, 0);
+    if (cur_vma == NULL) {
+      printf("Invalid VMA access in print_pgtbl\n");
+      return -1;
+    }
     end = cur_vma->vm_end;
   }
+  
+  if (end <= start) {
+    printf("Warning: Invalid page range in print_pgtbl: %d - %d\n", start, end);
+    end = start + PAGING_PAGESZ; // Ensure at least one page is printed
+  }
+  
   pgn_start = PAGING_PGN(start);
   pgn_end = PAGING_PGN(end);
 
-  printf("print_pgtbl: %d - %d", start, end);
-  if (caller == NULL) { printf("NULL caller\n"); return -1;}
-  printf("\n");
+  printf("print_pgtbl: %d - %d\n", start, end);
+
+  // Make sure we don't try to print too many pages
+  if (pgn_end >= PAGING_MAX_PGN) {
+    printf("Warning: pgn_end %d exceeds maximum %d\n", pgn_end, PAGING_MAX_PGN);
+    pgn_end = PAGING_MAX_PGN - 1;
+  }
 
   for (pgit = pgn_start; pgit < pgn_end; pgit++)
   {
     printf("%08ld: %08x\n", pgit * sizeof(uint32_t), caller->mm->pgd[pgit]);
   }
-
+  
   return 0;
 }
 

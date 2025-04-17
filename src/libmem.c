@@ -200,9 +200,11 @@ int pg_getval(struct mm_struct *mm, int addr, BYTE *data, struct pcb_t *caller)
   if (pg_getpage(mm, pgn, &fpn, caller)!=0)
     return -1;
 
-  int phyaddr = (fpn << PAGING_ADDR_OFFST_HIBIT+1)+off;
+  // Ensure proper calculation of physical address
+  int phyaddr = (fpn << PAGING_PAGESZ) + off;  // Changed from complex macro formula
   return MEMPHY_read(caller->mram, phyaddr, data);
 }
+
 
 /*pg_setval - write value to given offset
  *@mm: memory region
@@ -219,7 +221,8 @@ int pg_setval(struct mm_struct *mm, int addr, BYTE value, struct pcb_t *caller)
   if (pg_getpage(mm, pgn, &fpn, caller) != 0)
     return -1;
 
-  int phyaddr = (fpn << PAGING_ADDR_OFFST_HIBIT + 1) + off;
+  // Ensure proper calculation of physical address
+  int phyaddr = (fpn << PAGING_PAGESZ) + off;  // Changed from complex macro formula
   return MEMPHY_write(caller->mram, phyaddr, value);
 }
 
@@ -251,20 +254,32 @@ int libread(
     uint32_t offset,    // Source address = [source] + [offset]
     uint32_t* destination)
 {
+  if (!proc || !proc->mm || !destination) {
+    printf("ERROR: NULL pointer in libread\n");
+    return -1;
+  }
+  
   BYTE data;
   int val = __read(proc, 0, source, offset, &data);
+  if (val != 0) {
+    printf("ERROR: Failed to read from memory\n");
+    return val;
+  }
+  
   *destination = data;
-  /* TODO update result of reading action*/
-  //destination 
+  
 #ifdef IODUMP
   printf("read region=%d offset=%d value=%d\n", source, offset, data);
 #ifdef PAGETBL_DUMP
-  print_pgtbl(proc, 0, -1); //print max TBL
+  if (proc && proc->mm) {
+    print_pgtbl(proc, 0, -1); 
+  }
 #endif
-  MEMPHY_dump(proc->mram);
+  if (proc && proc->mram) {
+    MEMPHY_dump(proc->mram);
+  }
 #endif
-
-  return val;
+  return 0;
 }
 
 /*__write - write a region memory
@@ -290,20 +305,34 @@ int __write(struct pcb_t *caller, int vmaid, int rgid, int offset, BYTE value)
 
 /*libwrite - PAGING-based write a region memory */
 int libwrite(
-    struct pcb_t *proc,   // Process executing the instruction
-    BYTE data,            // Data to be wrttien into memory
-    uint32_t destination, // Index of destination register
-    uint32_t offset)
+  struct pcb_t *proc,
+  BYTE data,
+  uint32_t destination,
+  uint32_t offset)
 {
+  if (!proc || !proc->mm || !proc->mram) {
+    printf("ERROR: NULL pointer in libwrite\n");
+    return -1;
+  }
+  
 #ifdef IODUMP
   printf("write region=%d offset=%d value=%d\n", destination, offset, data);
 #ifdef PAGETBL_DUMP
-  print_pgtbl(proc, 0, -1); //print max TBL
+  // Safe page table printing
+  print_pgtbl(proc, 0, -1);
 #endif
-  MEMPHY_dump(proc->mram);
+  // DUMP memory AFTER write operation to avoid crash before the operation
 #endif
 
-  return __write(proc, 0, destination, offset, data);
+  int result = __write(proc, 0, destination, offset, data);
+  
+#ifdef IODUMP
+  if (proc && proc->mram) {
+    MEMPHY_dump(proc->mram);
+  }
+#endif
+
+  return result;
 }
 
 /*free_pcb_memphy - collect all memphy of pcb
@@ -316,16 +345,17 @@ int free_pcb_memph(struct pcb_t *caller)
   int pagenum, fpn;
   uint32_t pte;
 
-
   for(pagenum = 0; pagenum < PAGING_MAX_PGN; pagenum++)
   {
-    pte= caller->mm->pgd[pagenum];
+    pte = caller->mm->pgd[pagenum];
 
-    if (!PAGING_PAGE_PRESENT(pte))
+    // This condition is backwards - PAGING_PAGE_PRESENT returns true if page IS present
+    if (PAGING_PAGE_PRESENT(pte)) // Changed from !PAGING_PAGE_PRESENT
     {
       fpn = PAGING_PTE_FPN(pte);
       MEMPHY_put_freefp(caller->mram, fpn);
-    } else {
+    } else if (PAGING_PTE_SWAPPED_MASK & pte) {
+      // Only access swap if it's actually swapped
       fpn = PAGING_PTE_SWP(pte);
       MEMPHY_put_freefp(caller->active_mswp, fpn);    
     }
