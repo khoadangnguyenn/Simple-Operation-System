@@ -86,19 +86,23 @@ int vmap_page_range(struct pcb_t *caller,           // process call
                     struct framephy_struct *frames, // list of the mapped frames
                     struct vm_rg_struct *ret_rg)    // return mapped region, the real mapped fp
 {                                                   // no guarantee all given pages are mapped
-  //struct framephy_struct *fpit;
-  int pgn = PAGING_PGN(addr);
-  int pgit;
   struct framephy_struct *fpit = frames;
+  int pgit;
+  int pgn = PAGING_PGN(addr);
 
   ret_rg->rg_start = addr;
   ret_rg->rg_end = addr + pgnum * PAGING_PAGESZ;
+  ret_rg->rg_next = NULL;
 
-  for (pgit = 0; pgit < pgnum && fpit != NULL; pgit++, fpit = fpit->fp_next) {
-    int curpgn = pgn + pgit;
-    pte_set_fpn(&caller->mm->pgd[curpgn], fpit->fpn);
-    enlist_pgn_node(&caller->mm->fifo_pgn, curpgn);
+  for (pgit = 0; pgit < pgnum && fpit != NULL; pgit++, fpit = fpit->fp_next)
+  {
+    caller->mm->pgd[pgn + pgit] = 0;
+    pte_set_fpn(&caller->mm->pgd[pgn + pgit], fpit->fpn);
+
+    // Theo dõi để hỗ trợ thay thế trang (FIFO)
+    enlist_pgn_node(&caller->mm->fifo_pgn, pgn + pgit);
   }
+
   return 0;
 }
 
@@ -112,24 +116,35 @@ int vmap_page_range(struct pcb_t *caller,           // process call
 int alloc_pages_range(struct pcb_t *caller, int req_pgnum, struct framephy_struct **frm_lst)
 {
   int pgit, fpn;
-  struct framephy_struct *head = NULL, *tail = NULL;
+  struct framephy_struct *newfp_str = NULL;
+  struct framephy_struct *last = NULL;
 
-  for (pgit = 0; pgit < req_pgnum; pgit++) {
-    if (MEMPHY_get_freefp(caller->mram, &fpn) != 0) {
-      return -3000;  // out of memory
+  *frm_lst = NULL;
+
+  for (pgit = 0; pgit < req_pgnum; pgit++)
+  {
+    if (MEMPHY_get_freefp(caller->mram, &fpn) == 0)
+    {
+      newfp_str = malloc(sizeof(struct framephy_struct));
+      newfp_str->fpn = fpn;
+      newfp_str->fp_next = NULL;
+
+      if (*frm_lst == NULL)
+      {
+        *frm_lst = newfp_str;
+      }
+      else
+      {
+        last->fp_next = newfp_str;
+      }
+      last = newfp_str;
     }
-    struct framephy_struct *newfp = malloc(sizeof(struct framephy_struct));
-    newfp->fpn = fpn;
-    newfp->fp_next = NULL;
-
-    if (*frm_lst == NULL) {
-      *frm_lst = newfp;
-      head = tail = newfp;
-    } else {
-      tail->fp_next = newfp;
-      tail = newfp;
+    else
+    {
+      return -3000; // Không đủ frame
     }
   }
+
   return 0;
 }
 
@@ -207,44 +222,28 @@ int __swap_cp_page(struct memphy_struct *mpsrc, int srcfpn,
 int init_mm(struct mm_struct *mm, struct pcb_t *caller)
 {
   struct vm_area_struct *vma0 = malloc(sizeof(struct vm_area_struct));
-  if (!vma0) {
-    printf("Failed to allocate memory for vm_area_struct\n");
-    return -1;
-  }
-  
   mm->pgd = malloc(PAGING_MAX_PGN * sizeof(uint32_t));
-  if (!mm->pgd) {
-    printf("Failed to allocate memory for page directory\n");
-    free(vma0);
-    return -1;
-  }
-  
-  for (int i = 0; i < PAGING_MAX_PGN; i++)
+
+  // Gán từng phần tử trong bảng trang về 0 thay vì dùng memset
+  for (int i = 0; i < PAGING_MAX_PGN; i++) {
     mm->pgd[i] = 0;
-    
-  // Initialize vma0
-  memset(vma0, 0, sizeof(struct vm_area_struct));
+  }
+
+  // Tạo VMA mặc định
   vma0->vm_id = 0;
   vma0->vm_start = 0;
-  vma0->vm_end = PAGING_PAGESZ;
+  vma0->vm_end = 0;
   vma0->sbrk = 0;
-  vma0->vm_mm = mm;
   vma0->vm_next = NULL;
-  vma0->vm_freerg_list = NULL;  // Explicitly initialize this field
+  vma0->vm_mm = mm;
 
+  vma0->vm_freerg_list = NULL;
   struct vm_rg_struct *first_rg = init_vm_rg(vma0->vm_start, vma0->vm_end);
-  if (first_rg) {
-    enlist_vm_rg_node(&vma0->vm_freerg_list, first_rg);
-  }
+  enlist_vm_rg_node(&vma0->vm_freerg_list, first_rg);
 
+  // Cập nhật mm struct
   mm->mmap = vma0;
   mm->fifo_pgn = NULL;
-
-  for (int i = 0; i < PAGING_MAX_SYMTBL_SZ; i++) {
-    mm->symrgtbl[i].rg_start = 0;
-    mm->symrgtbl[i].rg_end = 0;
-    mm->symrgtbl[i].rg_next = NULL;
-  }
 
   return 0;
 }
@@ -342,49 +341,33 @@ int print_list_pgn(struct pgn_t *ip)
 }
 
 int print_pgtbl(struct pcb_t *caller, uint32_t start, uint32_t end)
-{
-  if (caller == NULL || caller->mm == NULL) { 
-    printf("NULL caller or mm in print_pgtbl\n"); 
-    return -1;
-  }
-
-  int pgn_start, pgn_end;
-  int pgit;
-
-  if (end == -1)
-  {
-    pgn_start = 0;
-    struct vm_area_struct *cur_vma = get_vma_by_num(caller->mm, 0);
-    if (cur_vma == NULL) {
-      printf("Invalid VMA access in print_pgtbl\n");
-      return -1;
-    }
-    end = cur_vma->vm_end;
-  }
-  
-  if (end <= start) {
-    printf("Warning: Invalid page range in print_pgtbl: %d - %d\n", start, end);
-    end = start + PAGING_PAGESZ; // Ensure at least one page is printed
-  }
-  
-  pgn_start = PAGING_PGN(start);
-  pgn_end = PAGING_PGN(end);
-
-  printf("print_pgtbl: %d - %d\n", start, end);
-
-  // Make sure we don't try to print too many pages
-  if (pgn_end >= PAGING_MAX_PGN) {
-    printf("Warning: pgn_end %d exceeds maximum %d\n", pgn_end, PAGING_MAX_PGN);
-    pgn_end = PAGING_MAX_PGN - 1;
-  }
-
-  for (pgit = pgn_start; pgit < pgn_end; pgit++)
-  {
-    printf("%08ld: %08x\n", pgit * sizeof(uint32_t), caller->mm->pgd[pgit]);
-  }
-  
-  return 0;
-}
+ {
+   int pgn_start,pgn_end;
+   int pgit;
+ 
+   if(end == -1){
+     pgn_start = 0;
+     struct vm_area_struct *cur_vma = get_vma_by_num(caller->mm, 0);
+     end = cur_vma->vm_end;
+   }
+   pgn_start = PAGING_PGN(start);
+   pgn_end = PAGING_PGN(end);
+ 
+   printf("print_pgtbl: %d - %d", start, end);
+   if (caller == NULL) {printf("NULL caller\n"); return -1;}
+     printf("\n");
+ 
+ 
+   for(pgit = pgn_start; pgit < pgn_end; pgit++)
+   {
+      printf("%08ld: %08x\n", pgit * sizeof(uint32_t), caller->mm->pgd[pgit]);
+   }
+   for(pgit = pgn_start; pgit < pgn_end; pgit++)
+   {
+      printf("Page Number: %d -> Frame Number: %x\n", pgit, PAGING_FPN(pgit));
+   }
+ 
+   return 0;
+ }
 
 // #endif
-
