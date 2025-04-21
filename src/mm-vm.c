@@ -53,12 +53,11 @@ int __mm_swap_page(struct pcb_t *caller, int vicfpn , int swpfpn)
 struct vm_rg_struct *get_vm_area_node_at_brk(struct pcb_t *caller, int vmaid, int size, int alignedsz)
 {
   struct vm_area_struct *cur_vma = get_vma_by_num(caller->mm, vmaid);
-
   struct vm_rg_struct *newrg = malloc(sizeof(struct vm_rg_struct));
+
   newrg->rg_start = cur_vma->sbrk;
   newrg->rg_end = newrg->rg_start + alignedsz;
-
-  cur_vma->sbrk = newrg->rg_end;
+  newrg->rg_next = NULL;
 
   return newrg;
 }
@@ -72,20 +71,24 @@ struct vm_rg_struct *get_vm_area_node_at_brk(struct pcb_t *caller, int vmaid, in
  */
 int validate_overlap_vm_area(struct pcb_t *caller, int vmaid, int vmastart, int vmaend)
 {
-  struct vm_area_struct *vma = get_vma_by_num(caller->mm, vmaid);
+  struct vm_area_struct *vma = caller->mm->mmap;
 
-  if (vma == NULL)
-    return -1;
-
-  struct vm_rg_struct *curr = vma->vm_freerg_list;
-  while (curr != NULL)
+  while (vma != NULL)
   {
-    if (vmastart >= curr->rg_start && vmaend <= curr->rg_end)
-      return 0;
-    curr = curr->rg_next;
+    if (vma->vm_id == vmaid)
+    {
+      struct vm_rg_struct *cur_rg = vma->vm_freerg_list;
+      while (cur_rg != NULL)
+      {
+        if (!OVERLAP(vmastart, vmaend, cur_rg->rg_start, cur_rg->rg_end))
+          return 0; // Không bị overlap, hợp lệ
+        cur_rg = cur_rg->rg_next;
+      }
+    }
+    vma = vma->vm_next;
   }
 
-  return -1;
+  return -1; // Có overlap
 }
 
 /*inc_vma_limit - increase vm area limits to reserve space for new variable
@@ -104,21 +107,20 @@ int inc_vma_limit(struct pcb_t *caller, int vmaid, int inc_sz)
 
   int old_end = cur_vma->vm_end;
 
-  /*Validate overlap of obtained region */
+  /* Validate overlap of obtained region */
   if (validate_overlap_vm_area(caller, vmaid, area->rg_start, area->rg_end) < 0)
-    return -1; /*Overlap and failed allocation */
-    cur_vma->vm_end = area->rg_end;
-    int inc_limit_ret = 0;
-  /* TODO: Obtain the new vm area based on vmaid */
-  //cur_vma->vm_end... 
-  // inc_limit_ret...
+    return -1; /* Overlap and failed allocation */
 
-  if (vm_map_ram(caller, area->rg_start, area->rg_end, 
+  cur_vma->vm_end = area->rg_end;
+  cur_vma->sbrk = area->rg_end;
+
+  if (vm_map_ram(caller, area->rg_start, area->rg_end,
                     old_end, incnumpage , newrg) < 0)
-    return -1; /* Map the memory to MEMRAM */
-    enlist_vm_rg_node(&cur_vma->vm_freerg_list, newrg);
+    {return -1;} /* Map the memory to MEMRAM */
+
   return 0;
 }
 
 // #endif
+
 
