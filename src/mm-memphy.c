@@ -59,11 +59,6 @@ int MEMPHY_read(struct memphy_struct *mp, int addr, BYTE *value)
 {
    if (mp == NULL)
       return -1;
-   
-   if (addr < 0 || addr >= mp->maxsz) {
-      printf("ERROR: Memory read out of bounds: %d (max: %d)\n", addr, mp->maxsz);
-      return -1;
-   }
 
    if (mp->rdmflg)
       *value = mp->storage[addr];
@@ -104,11 +99,6 @@ int MEMPHY_write(struct memphy_struct *mp, int addr, BYTE data)
 {
    if (mp == NULL)
       return -1;
-
-   if (addr < 0 || addr >= mp->maxsz) {
-      printf("ERROR: Memory write out of bounds: %d (max: %d)\n", addr, mp->maxsz);
-      return -1;
-   }
 
    if (mp->rdmflg)
       mp->storage[addr] = data;
@@ -170,21 +160,14 @@ int MEMPHY_get_freefp(struct memphy_struct *mp, int *retfpn)
 
 int MEMPHY_dump(struct memphy_struct *mp)
 {
-   if (mp == NULL || mp->storage == NULL)
-      return -1;
-
-   //printf("MEMPHY DUMP (max size = %d bytes):\n", mp->maxsz);
-   if (mp->maxsz <= 0) {
-      printf("Invalid memory size\n");
-      return -1;
+if (mp&&mp->storage){
+   for (int i=0;i<mp->maxsz;i++){
+      if (mp->storage[i]!=(char)0)
+         printf("(%d ; %d)",i,mp->storage[i]);
    }
-   
-   for (int i = 0; i < mp->maxsz; i++) {
-      if (mp->storage[i] != 0) {
-         //printf("\tAddr[%05d] = %02x\n", i, mp->storage[i]);
-      }
-   }
-   return 0;
+   printf("\n");
+}
+return 0;
 }
 
 int MEMPHY_put_freefp(struct memphy_struct *mp, int fpn)
@@ -220,4 +203,5 @@ int init_memphy(struct memphy_struct *mp, int max_size, int randomflg)
 }
 
 // #endif
+
 
