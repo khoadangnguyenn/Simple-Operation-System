@@ -65,48 +65,38 @@ void init_scheduler(void) {
 // 	return proc;	
 // }
 struct pcb_t* get_mlq_proc(void) {
-    struct pcb_t * proc = NULL; 
-    /*** TODO: get a process from PRIORITY [ready_queue].
-         * Remember to use lock to protect the queue.
-     */
+    struct pcb_t *proc = NULL;
+    
     pthread_mutex_lock(&queue_lock);
-    label:
-    if (flag) {
-        for (; prio < MAX_PRIO; prio++) {
-            if (mlq_ready_queue[prio].size != 0 && slot[prio] < MAX_PRIO - prio) {
-                proc = dequeue(&mlq_ready_queue[prio]);
-                slot[prio]++;
-                flag = 0;
-                count = 0;
-
-                pthread_mutex_unlock(&queue_lock);
-                return proc;
-            }
-            count++;
+    
+    // Luôn kiểm tra từ hàng đợi có độ ưu tiên cao nhất (0) xuống thấp nhất
+    for (int i = 0; i < MAX_PRIO; i++) {
+        // Kiểm tra xem hàng đợi có tiến trình và còn slot thực thi không
+        if (!empty(&mlq_ready_queue[i]) && slot[i] < MAX_PRIO - i) {
+            proc = dequeue(&mlq_ready_queue[i]);
+            slot[i]++;
+            pthread_mutex_unlock(&queue_lock);
+            return proc;
         }
+    }
+    
+    // Nếu không tìm thấy tiến trình nào có thể chạy hoặc đã hết slot
+    // thì reset lại slot counter
+    if (proc == NULL) {
         for (int j = 0; j < MAX_PRIO; j++) {
             slot[j] = 0;
         }
-        prio = 0;
-        flag = 1;
-        if (count == MAX_PRIO) {
-            pthread_mutex_unlock(&queue_lock);
-            return proc;
-        } else {
-            count = 0;
-        }
-        goto label;
-    } else {
-        if (slot[prio] < MAX_PRIO - prio && mlq_ready_queue[prio].size != 0) {
-            proc = dequeue(&mlq_ready_queue[prio]);
-            slot[prio]++;
-            pthread_mutex_unlock(&queue_lock);
-            return proc;
-        } else {
-            flag = 1;
-            goto label;
+        
+        // Kiểm tra lại một lần nữa sau khi reset
+        for (int i = 0; i < MAX_PRIO; i++) {
+            if (!empty(&mlq_ready_queue[i])) {
+                proc = dequeue(&mlq_ready_queue[i]);
+                slot[i]++;
+                break;
+            }
         }
     }
+    
     pthread_mutex_unlock(&queue_lock);
     return proc;
 }
