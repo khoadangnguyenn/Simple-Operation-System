@@ -1,2 +1,4 @@
-# Operation-System-Assignment-242
-Operation System Assignment 242 by HCMUT students
+# Simple-System-Assignment
+```
+The simulation of major components in a simple operating system, for example, scheduler, synchronization, related operations of physical memory and virtual memory.
+```
