@@ -5,9 +5,9 @@ The simulation of major components in a simple operating system.
 ```
 Three major modules: scheduler, synchronization, mechanism
 of memory allocation from virtual-to-physical memory.
-• scheduler
-• synchronization
-• the operations of mem-allocation from virtual-to-physical
+• Scheduler
+• Synchronization
+• The operations of mem-allocation from virtual-to-physical
 Besides, the design and implementation of Simple Operating System programming
 interface via system call.
 ```
