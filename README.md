@@ -1,5 +1,13 @@
 # Simple-System-Assignment
 ```
-The simulation of major components in a simple operating system,
-for example, scheduler, synchronization, related operations of physical memory and virtual memory.
+The simulation of major components in a simple operating system.
+```
+```
+Three major modules: scheduler, synchronization, mechanism
+of memory allocation from virtual-to-physical memory.
+• scheduler
+• synchronization
+• the operations of mem-allocation from virtual-to-physical
+Besides, the design and implementation of Simple Operating System programming
+interface via system call.
 ```
