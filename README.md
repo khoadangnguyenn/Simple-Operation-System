@@ -11,3 +11,8 @@ of memory allocation from virtual-to-physical memory.
 Besides, the design and implementation of Simple Operating System programming
 interface via system call.
 ```
+Command to run OS System
+```
+make all
+./os
+```
