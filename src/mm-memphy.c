@@ -203,5 +203,3 @@ int init_memphy(struct memphy_struct *mp, int max_size, int randomflg)
 }
 
 // #endif
-
-
