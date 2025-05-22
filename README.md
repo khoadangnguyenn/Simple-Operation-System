@@ -13,6 +13,7 @@ interface via system call.
 ```
 Command to run OS System
 ```
+make clean
 make all
 ./os
 ```
