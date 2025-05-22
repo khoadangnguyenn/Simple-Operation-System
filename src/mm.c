@@ -115,36 +115,37 @@ int vmap_page_range(struct pcb_t *caller,           // process call
 
 int alloc_pages_range(struct pcb_t *caller, int req_pgnum, struct framephy_struct **frm_lst)
 {
-  int pgit, fpn;
-  struct framephy_struct *newfp_str = NULL;
-  struct framephy_struct *last = NULL;
-
-  *frm_lst = NULL;
+  int pgit;
+  int fpn;
+  struct framephy_struct *newfp_str, *fp_head = NULL;
 
   for (pgit = 0; pgit < req_pgnum; pgit++)
   {
     if (MEMPHY_get_freefp(caller->mram, &fpn) == 0)
     {
+      /* Create new node for the allocated frame */
       newfp_str = malloc(sizeof(struct framephy_struct));
       newfp_str->fpn = fpn;
-      newfp_str->fp_next = NULL;
-
-      if (*frm_lst == NULL)
-      {
-        *frm_lst = newfp_str;
-      }
-      else
-      {
-        last->fp_next = newfp_str;
-      }
-      last = newfp_str;
+      newfp_str->fp_next = fp_head;
+      fp_head = newfp_str;
     }
     else
-    {
-      return -3000; // Không đủ frame
+    { 
+      /* Not enough frames, return error code */
+      /* Free any allocated frames before returning */
+      while (fp_head != NULL) {
+        struct framephy_struct *tmp = fp_head;
+        MEMPHY_put_freefp(caller->mram, fp_head->fpn);
+        fp_head = fp_head->fp_next;
+        free(tmp);
+      }
+      return -3000; /* Out of memory error code */
     }
   }
 
+  /* Return list of allocated frames */
+  *frm_lst = fp_head;
+  
   return 0;
 }
 
@@ -340,34 +341,42 @@ int print_list_pgn(struct pgn_t *ip)
   return 0;
 }
 
-int print_pgtbl(struct pcb_t *caller, uint32_t start, uint32_t end)
- {
-   int pgn_start,pgn_end;
-   int pgit;
- 
-   if(end == -1){
-     pgn_start = 0;
-     struct vm_area_struct *cur_vma = get_vma_by_num(caller->mm, 0);
-     end = cur_vma->vm_end;
-   }
-   pgn_start = PAGING_PGN(start);
-   pgn_end = PAGING_PGN(end);
- 
-   printf("print_pgtbl: %d - %d", start, end);
-   if (caller == NULL) {printf("NULL caller\n"); return -1;}
-     printf("\n");
- 
- 
-   for(pgit = pgn_start; pgit < pgn_end; pgit++)
-   {
-      printf("%08ld: %08x\n", pgit * sizeof(uint32_t), caller->mm->pgd[pgit]);
-   }
-   for(pgit = pgn_start; pgit < pgn_end; pgit++)
-   {
-      printf("Page Number: %d -> Frame Number: %x\n", pgit, PAGING_FPN(pgit));
-   }
- 
-   return 0;
- }
+int print_pgtbl(struct pcb_t *caller, uint32_t start, uint32_t end) {
+  int pgn_start, pgn_end;
+  int pgit;
+
+  if (caller == NULL) {
+    printf("NULL caller\n");
+    return -1;
+  }
+
+  printf(">>> PID = %d\n", caller->pid);
+
+  if (end == -1) {
+    pgn_start = 0;
+    struct vm_area_struct *cur_vma = get_vma_by_num(caller->mm, 0);
+    end = cur_vma ? cur_vma->vm_end : 0;
+  }
+
+  pgn_start = PAGING_PGN(start);
+  pgn_end = PAGING_PGN(end);
+
+  printf("print_pgtbl: %d - %d\n", start, end);
+
+  for (pgit = pgn_start; pgit < pgn_end; pgit++) {
+    uint32_t pte = caller->mm->pgd[pgit];
+    printf("%08lx: %08x\n", (unsigned long)(pgit * sizeof(uint32_t)), pte);
+  }
+
+  for (pgit = pgn_start; pgit < pgn_end; pgit++) {
+    uint32_t pte = caller->mm->pgd[pgit];
+    if (PAGING_PAGE_PRESENT(pte)) {
+      printf("Page Number: %d -> Frame Number: %x\n", pgit, PAGING_FPN(pte));
+    }
+  }
+
+  return 0;
+}
+
 
 // #endif
