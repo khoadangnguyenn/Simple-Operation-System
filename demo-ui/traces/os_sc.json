@@ -1,0 +1,1 @@
+{"config": "os_sc", "rc": 0, "seconds": 0.01, "ran_at": "2026-12-15T19:13:39", "ok": true, "last_slot": 11, "processes": [{"pid": 1, "name": "sc3", "prio": 15, "load": 9}], "segments": [{"cpu": 0, "pid": 1, "start": 10, "end": 11}], "memory_events": [], "cpus": 1}

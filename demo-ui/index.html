@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple OS trace viewer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Simple OS trace viewer</h1>
+    <p class="sub">Scheduler and memory traces parsed from real runs of <code>./os &lt;config&gt;</code>. Hover a bar for details.</p>
+  </header>
+  <section class="bar">
+    <label>Config <select id="cfg"></select></label>
+    <span class="meta" id="runmeta"></span>
+  </section>
+  <p class="meta" id="failed"></p>
+  <section class="cards" id="cards"></section>
+  <section>
+    <h2>Scheduler: one row per CPU</h2>
+    <div class="legend" id="legend"></div>
+    <div class="chart" id="gantt"></div>
+  </section>
+  <section>
+    <h2>Memory allocated per process</h2>
+    <div class="chart" id="mem"></div>
+    <div class="tablewrap"><table id="memtab"></table></div>
+  </section>
+</main>
+<div id="tip" role="tooltip"></div>
+<script src="app.js"></script>
+</body>
+</html>

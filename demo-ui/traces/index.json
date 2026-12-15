@@ -1,0 +1,109 @@
+[
+ {
+  "config": "os_0_mlq_paging",
+  "rc": 0,
+  "seconds": 0.02,
+  "ran_at": "2026-12-15T19:13:39",
+  "ok": true,
+  "segments": 9,
+  "processes": 4
+ },
+ {
+  "config": "os_1_mlq_paging",
+  "rc": 0,
+  "seconds": 0.02,
+  "ran_at": "2026-12-15T19:13:39",
+  "ok": true,
+  "segments": 42,
+  "processes": 8
+ },
+ {
+  "config": "os_1_mlq_paging_small_1K",
+  "rc": 0,
+  "seconds": 0.01,
+  "ran_at": "2026-12-15T19:13:39",
+  "ok": true,
+  "segments": 42,
+  "processes": 8
+ },
+ {
+  "config": "os_1_mlq_paging_small_4K",
+  "rc": 0,
+  "seconds": 0.01,
+  "ran_at": "2026-12-15T19:13:39",
+  "ok": true,
+  "segments": 42,
+  "processes": 8
+ },
+ {
+  "config": "os_1_singleCPU_mlq",
+  "rc": 1,
+  "seconds": 0.01,
+  "ran_at": "2026-12-15T19:13:39",
+  "ok": false,
+  "reason": "exit code 1"
+ },
+ {
+  "config": "os_1_singleCPU_mlq_paging",
+  "rc": 0,
+  "seconds": 0.02,
+  "ran_at": "2026-12-15T19:13:39",
+  "ok": true,
+  "segments": 39,
+  "processes": 8
+ },
+ {
+  "config": "os_sc",
+  "rc": 0,
+  "seconds": 0.01,
+  "ran_at": "2026-12-15T19:13:39",
+  "ok": true,
+  "segments": 1,
+  "processes": 1
+ },
+ {
+  "config": "os_syscall",
+  "rc": 0,
+  "seconds": 0.01,
+  "ran_at": "2026-12-15T19:13:39",
+  "ok": true,
+  "segments": 3,
+  "processes": 1
+ },
+ {
+  "config": "os_syscall_list",
+  "rc": 0,
+  "seconds": 0.01,
+  "ran_at": "2026-12-15T19:13:40",
+  "ok": true,
+  "segments": 1,
+  "processes": 1
+ },
+ {
+  "config": "sched",
+  "rc": 0,
+  "seconds": 0.01,
+  "ran_at": "2026-12-15T19:13:40",
+  "ok": true,
+  "segments": 9,
+  "processes": 3
+ },
+ {
+  "config": "sched_0",
+  "rc": 0,
+  "seconds": 0.01,
+  "ran_at": "2026-12-15T19:13:40",
+  "ok": true,
+  "segments": 12,
+  "processes": 2
+ },
+ {
+  "config": "sched_1",
+  "rc": 0,
+  "seconds": 0.01,
+  "ran_at": "2026-12-15T19:13:40",
+  "ok": true,
+  "segments": 24,
+  "processes": 4
+ }
+]
